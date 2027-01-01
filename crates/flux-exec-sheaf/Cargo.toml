@@ -1,0 +1,22 @@
+[package]
+name = "flux-exec-sheaf"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Cellular sheaf on a FLUX execution graph: coboundary, sheaf Laplacian, and the integer Dirichlet energy H_coh of an observed section. Spectral analysis is offline-only."
+categories = ["mathematics", "algorithms", "science"]
+keywords = ["sheaf", "laplacian", "cohomology", "graph", "invariant"]
+readme = "README.md"
+
+# Law 1 (zero runtime dependencies) — this crate has no dependencies at all.
+[dependencies]
+
+# The two published cohomology crates are differential oracles, never runtime
+# dependencies: both carry serde/serde_json, which the zero-dep law forbids at
+# runtime. They are used only by tests/differential.rs.
+[dev-dependencies]
+sheaf-cohomology = "0.4"
+lau-sheaf-cohomology = "0.1"

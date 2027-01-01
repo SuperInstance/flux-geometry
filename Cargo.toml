@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/flux-trace"]
+members = ["crates/flux-trace", "crates/flux-exec-sheaf"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,3 +9,10 @@ rust-version = "1.75"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/SuperInstance/flux-geometry"
 authors = ["SuperInstance <casey@superinstance.dev>"]
+
+# The perf_budget gate asserts a wall-clock bound (5 us on the reference trace),
+# so the test profile is optimised. An unoptimised build measures the same
+# arithmetic an order of magnitude slower, and the assertion would then be a
+# statement about the debug profile rather than about the crate.
+[profile.test]
+opt-level = 2
