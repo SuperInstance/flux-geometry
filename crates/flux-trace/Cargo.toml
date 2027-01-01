@@ -1,0 +1,17 @@
+[package]
+name = "flux-trace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Dialect-tagged FLUX execution-trace records: a neutral step format plus an opcode-to-semantic-class map, so geometry can be measured across runtimes that disagree on opcode bytes."
+categories = ["compilers", "data-structures", "development-tools"]
+keywords = ["flux", "trace", "bytecode", "vm", "ir"]
+readme = "README.md"
+
+# Law 1 (zero runtime dependencies) — this crate has no dependencies at all.
+[dependencies]
+
+[dev-dependencies]
