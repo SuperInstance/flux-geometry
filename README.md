@@ -15,8 +15,9 @@ opcode-to-semantic-class map.
 | Crate | Job | State |
 |---|---|---|
 | [`flux-trace`](crates/flux-trace) | Dialect-tagged step-record format + opcode-to-semantic-class map | in review (PR #1) |
+| [`flux-exec-sheaf`](crates/flux-exec-sheaf) | Cellular sheaf on a FLUX execution graph: coboundary, sheaf Laplacian, integer Dirichlet energy `H_coh` | in review (stacked on `feat/flux-trace`) |
 
-Not yet built: `flux-exec-sheaf`, `flux-holonomy`, `flux-obstruction`, `flux-mutate`, and the
+Not yet built: `flux-holonomy`, `flux-obstruction`, `flux-mutate`, and the
 gated `flux-ring`. Their names and gates are fixed in the design plan; see
 [CHARTER.md](CHARTER.md) for the laws they must obey.
 
