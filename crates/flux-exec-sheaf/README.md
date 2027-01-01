@@ -27,9 +27,9 @@ What is measured here, on this machine (NVIDIA Thor, aarch64, Rust 1.101.0):
 
 | measurement | value | how |
 |---|---|---|
-| energy path, per program | **0.18 us** | `perf_budget`, 50,000 calls, asserted at 5 us |
+| energy path, per program | **0.18 us** | `perf_budget`, 50,000 calls, asserted at 5 us (0.17-0.20 us over four runs) |
 | coboundary assembly | 16.5 us | offline path (Laplacian, cohomology) |
-| sheaf build | 21.0 us | allocation bound; one small allocation per cell and per map |
+| sheaf build | 17.8 us | allocation bound; one small allocation per cell and per map |
 | differential sweep | **63 cases** | `differential`, against two published crates |
 | non-degenerate margin | **+1** for a defect of 1 | `nondegenerate`, the score is the square of the defect |
 
@@ -215,7 +215,7 @@ zero: it honoured the declared total.
 
 ## Honest limitations
 
-- **The sheaf build is not inside the energy budget.** Measured at 21.0 us
+- **The sheaf build is not inside the energy budget.** Measured at 17.8 us
   for the reference program, against the design plan's 1-2 us target for
   assembly. It is allocation bound: one small allocation per cell and one per
   restriction map. The fix is arena storage of the cell data, which would

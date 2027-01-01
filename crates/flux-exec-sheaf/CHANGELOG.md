@@ -26,7 +26,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   offline, and not reachable from the per-program path.
 
 ### Known gaps
-- The sheaf build is allocation bound and costs about 21 us on the reference
+- The sheaf build is allocation bound and costs about 18 us on the reference
   program; the energy path itself is 0.18 us.
 - The execution complex is a graph: there are no 2-cells, so the composition
   axiom is vacuous on a program's sheaf.
