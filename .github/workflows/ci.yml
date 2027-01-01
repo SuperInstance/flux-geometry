@@ -1,0 +1,74 @@
+name: CI
+
+# First-party actions only. The runners ship rustup, so the MSRV toolchain is
+# installed with `rustup toolchain install` — there is no rust-lang action to
+# depend on.
+#
+# The zero-dep-law job is a law, not a wish: it fails the build if any crate in
+# the workspace grows a runtime dependency.
+#
+# The runner is x86_64 while development happens on aarch64 (Thor). Integer
+# arithmetic is portable, but any width or endianness assumption would only be
+# caught on the box; the gate does not require an arm64 runner.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --workspace --all-targets --locked
+
+  msrv:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.75.0 --profile minimal
+      - run: cargo +1.75.0 test --workspace --all-targets --locked
+
+  zero-dep-law:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: no crate may have a runtime dependency
+        run: |
+          set -euo pipefail
+          cargo metadata --format-version 1 --no-deps -q > /tmp/metadata.json
+          python3 - <<'PY' > /tmp/runtime-deps.txt
+          import json
+          meta = json.load(open('/tmp/metadata.json'))
+          for pkg in meta['packages']:
+              for dep in pkg['dependencies']:
+                  if dep['kind'] is None:
+                      print(f"{pkg['name']} -> {dep['name']} {dep['req']}")
+          PY
+          if [ -s /tmp/runtime-deps.txt ]; then
+            echo 'LAW 1 VIOLATED: a crate has a runtime dependency:'
+            cat /tmp/runtime-deps.txt
+            exit 1
+          fi
+          echo 'zero-dep law holds'
+
+  failure-logs:
+    runs-on: ubuntu-24.04
+    if: failure()
+    steps:
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ci-failure-logs
+          path: target/
