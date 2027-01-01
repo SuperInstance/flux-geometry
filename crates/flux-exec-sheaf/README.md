@@ -150,7 +150,8 @@ execution graph and two orders of magnitude over the budget. The spectral
 path therefore lives in its own module, is driven by a matrix the caller
 builds explicitly, and is **not reachable from the per-program entry point**;
 the `spectrum_is_offline_only` test checks that claim against the
-source of the crate itself.
+source of the crate itself. A second supporting test, `readme_example`, keeps the
+worked example below honest: it is the example, compiled and run.
 
 A spectral gap of `L0` measures the expansion of the *graph*. It is
 not a robustness score of a program, and this crate does not offer it as one.
