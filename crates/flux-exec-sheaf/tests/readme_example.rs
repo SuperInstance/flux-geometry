@@ -11,7 +11,7 @@ fn readme_example() {
         memwindow: None,
     };
 
-    let steps = vec![
+    let steps = [
         (SemanticClass::Arith, vec![10, 9, 0, 1]),
         (SemanticClass::Move, vec![10, 9, 0, 1]),
         (SemanticClass::Halt, vec![11, 9, 0, 1]),

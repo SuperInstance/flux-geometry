@@ -174,7 +174,7 @@ let manifest = flux_exec_sheaf::Manifest {
 
 // The observed state at each step, in the coordinate order the manifest
 // declares: conserved total, fuel, winding, output.
-let steps = vec![
+let steps = [
     (SemanticClass::Arith, vec![10, 9, 0, 1]),
     (SemanticClass::Move,  vec![10, 9, 0, 1]),
     (SemanticClass::Halt,  vec![11, 9, 0, 1]),   // the invariant is broken
