@@ -11,11 +11,13 @@ name: CI
 # arithmetic is portable, but any width or endianness assumption would only be
 # caught on the box; the gate does not require an arm64 runner.
 
+# The pull_request trigger is deliberately unfiltered: the crates are
+# developed as a stack (flux-exec-sheaf is based on feat/flux-trace), and a
+# branch filter on main would never run the gate for a stacked PR.
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
