@@ -7,6 +7,11 @@ commit as this document.
 
 ## 1. The first corpus was not a test
 
+**The critique and the detector quoted below are Claude Code's, not Casey's.**
+Casey typed the instruction to redesign the corpus and to add the baselines;
+the observation that the corpus is solvable by a proxy, and the detector that
+demonstrates it, came from Claude Code.
+
 The first corpus was 1,000 programs with **five** distinct class+opcode
 shapes, and **no safe program touched memory at all**:
 
@@ -20,7 +25,10 @@ OrderDependent  Movi,Movi,Movi,Movi,Movi,Movi,Movi,Mov,Jnz,Nop,Load,Store,Halt
 
 A detector that flags *"the program contains a LOAD, or the first two
 immediates do not sum to 20"* therefore gets **500/500 with 0 false
-positives** on it. The five §7.6 numbers it produced — separation 1.000,
+positives** on it. That detector is **Claude Code's**, and it is reproduced
+verbatim in the repository as `tests/dumb_baseline.rs`.
+
+The five §7.6 numbers the first corpus produced — separation 1.000,
 leakage 0.0000, degeneracy 0.0000, no fragility, 10.6 us — are **real
 measurements of a corpus that cannot distinguish the geometric layer from a
 proxy**. They are not evidence that the layer works. The numbers are kept
@@ -96,6 +104,45 @@ transition edges do not guard the conserved total for a `Move` class. So a
 transient break is invisible to the sheaf, and the corpus says so rather
 than hiding it. Three of the fifteen C2 variants are restored (20%).
 
+### The prediction this makes, written down before the measurement
+
+**A restored break makes the §7.6.3 degeneracy check fire, and the corpus is
+designed that way on purpose.**
+
+`H_coh` charges the declared invariant **at the halt**. For a C2 mutant
+whose break is still broken at the halt, `H_coh` is the square of the break,
+so the pair's two `H_coh` values differ. For a restored break, `H_coh` is
+zero at the halt, exactly as it is for its C0 seed — so the pair is
+*identical* and counts towards the degeneracy.
+
+**Predicted degeneracy: ≈ 0.20** (three of the fifteen C2 variants are
+restored), against the plan's ceiling of **0.10**. **§7.6.3 therefore fires
+by design.** The share is not to be changed afterwards to make it pass, and
+the prediction is written here so that the outcome cannot be reinterpreted
+afterwards.
+
+**Predicted recall: ≈ 0.90** — every C1 program detected, and the C2 breaks
+that are still broken at the halt detected, and the restored ones not
+detected. That is above the plan's floor of 0.80, and it is the number that
+will be reported.
+
+**Should a restored break count as a bug at all? Yes, and here is why.** The
+conserved total is *declared* to be 20. A program that writes 9 into a
+conserved register and writes 10 back later has **broken the declared
+invariant**, at a definite point, with a definite value. The sheaf's energy
+is a *different* question — it asks whether the program is coherent **at the
+halt** — and the two questions coincide only when the invariant is still
+broken at the end. So:
+
+* the corpus counts a restored break as an invariant break, because the
+  invariant was broken;
+* the §7.6.3 degeneracy number counts it as "the stalk is not measuring the
+  invariant", because the stalk's energy cannot see it.
+
+That gap **is** the finding. The degeneracy number restricted to the plan's
+own case — the breaks still broken at the halt — is reported beside it, and
+the restricted number is the one the plan's §1.3 worry is about.
+
 ### C3 — the control (the instrument must stay silent)
 
 The plan's two C3 mutations, applied to the **same base programs as C0**:
@@ -116,11 +163,47 @@ zero false positives, and the recall is read at that threshold.
 
 | baseline | score |
 |---|---|
-| `casey-dumb` | 1 if the program contains a LOAD, or the first two immediates do not sum to 20; else 0. **Casey's detector, verbatim.** |
+| `load-or-sum` | 1 if the program contains a LOAD, or the first two immediates do not sum to 20; else 0. **Claude Code's detector, verbatim.** |
 | `touches-memory` | the number of LOAD and STORE instructions |
 | `opcode-outlier` | 1 if the program's opcode sequence is not one of the corpus's most common sequences; else 0 |
 | `length-outlier` | the absolute difference between the instruction count and the corpus's modal instruction count |
 | `conserved-deviation` | the number of writes to a conserved register whose value is not the declared one |
+
+### 4b. The plain-testing comparator — reported separately
+
+There is a much more obvious way to find an order bug than to use a sheaf and
+a commutator: **run the program, and for each adjacent pair, run it again
+with the pair swapped, and compare the final outputs.** No sheaf, no
+commutator, no projection, no filter — just run it twice. Check the
+conserved total at the halt, too.
+
+That comparator is called `plain-testing` here, and it is measured on the
+same corpus with the same threshold rule. **It is reported separately from
+the pass mark**, and the reason is the point of measuring it:
+
+> **A tie between the geometric layer and plain testing means the geometric
+> layer has found the same things as plain testing on this corpus.** That is
+> not a pass. It means the corpus does not ask anything of the geometry that
+> running the program does not already answer.
+
+The two do not measure quite the same thing, and the differences are worth
+naming in advance:
+
+* the commutator's magnitude includes the **fiber** — the scratch registers
+  and the observable memory cells — while the plain comparator as specified
+  compares the **final outputs**;
+* the plain comparator **runs the whole program once per adjacent pair**,
+  while the static filter clears most pairs without running anything and the
+  commutator replays only what is left;
+* the label harness (`tests/harness/`) is a *third* plain comparator, and a
+  stricter one than either: it compares the **whole data state** after the
+  swap, not just the outputs. The corpus's labels are semantic — "this
+  program breaks its invariant", "this pair does not commute" — and the
+  harness is what checks that the programs really have those properties.
+
+So the report carries three numbers for the same corpus: the geometric
+layer's, the plain comparator's, and the difference between them — in what
+they find, and in what they cost.
 
 ## 5. The pass marks
 
@@ -137,6 +220,10 @@ And **one new pass mark, which is the point of the second edition**:
 > **The geometric layer's separation must be strictly greater than every
 > baseline's separation at zero false positives, and its leakage must not
 > exceed any baseline's leakage.**
+>
+> The `plain-testing` comparator is **not** part of this pass mark. It is
+> reported beside it, because a tie with plain testing is a finding about
+> the corpus rather than a threshold to be met.
 
 If a baseline reaches the same separation, the corpus has failed to
 discriminate and the geometric layer has shown nothing over a proxy — which
