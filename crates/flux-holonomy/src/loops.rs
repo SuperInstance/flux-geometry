@@ -70,6 +70,16 @@ pub fn find_pi_closed_window(states: &[State], manifest: &Manifest) -> Option<Wi
 /// The quotient coordinates are reported as signed deltas (`s_j - s_i`); they
 /// are zero for a pi-closed window, and the magnitude that the plan defines
 /// is the **fiber term** alone.
+///
+/// **The observable-cell term is zero on every genuinely closed window, by
+/// construction.** `pi` includes the contents of the declared memory window,
+/// so two states that share a quotient share those contents, and the term
+/// cannot fire on a closed window. It is exercised on a deliberately
+/// *non*-closed pair instead, where the magnitude is still defined.
+///
+/// The function does not require its window to be closed: it measures the
+/// movement between two states, and it is the caller's job to say whether that
+/// movement is a holonomy (a closed window) or just a difference.
 pub fn holonomy_defect(manifest: &Manifest, states: &[State], window: Window) -> Defect {
     let start = &states[window.i];
     let end = &states[window.j];

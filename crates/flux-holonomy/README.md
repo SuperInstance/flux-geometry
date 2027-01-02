@@ -58,6 +58,11 @@ movement of the fiber:
              + delta_clock
 ```
 
+The observable-cell term is **zero on every genuinely closed window, by
+construction**: `pi` includes the contents of the declared memory window, so two
+states that share a quotient share those contents. It is exercised in the tests
+on a deliberately *non*-closed pair, where the magnitude is still defined.
+
 The commutator of two blocks is found in **two stages, and both are
 required**. The *static filter* computes each block's def/use footprint over
 registers, memory base registers and constant memory cells, and clears the
