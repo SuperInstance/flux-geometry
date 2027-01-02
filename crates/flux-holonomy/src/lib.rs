@@ -132,6 +132,17 @@ pub enum Instr {
         /// Source register.
         src: u8,
     },
+    /// `regs[dst] = imm`
+    ///
+    /// A literal move. It is `Move` class, like [`Instr::Move`], and a
+    /// corpus cannot be scored without one: every program has to be able to
+    /// put a value in a register.
+    Movi {
+        /// Destination register.
+        dst: u8,
+        /// The literal value.
+        imm: i32,
+    },
     /// `regs[dst] = regs[src] + imm`
     Add {
         /// Destination register.
@@ -192,7 +203,7 @@ impl Instr {
     /// The semantic class of this instruction.
     pub const fn class(self) -> Class {
         match self {
-            Instr::Move { .. } => Class::Move,
+            Instr::Move { .. } | Instr::Movi { .. } => Class::Move,
             Instr::Add { .. } | Instr::Dec { .. } | Instr::Inc { .. } => Class::Arith,
             Instr::Load { .. } => Class::Load,
             Instr::Store { .. } | Instr::StoreConst { .. } => Class::Store,

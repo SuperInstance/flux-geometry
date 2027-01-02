@@ -47,6 +47,9 @@ pub fn footprint_of(instructions: &[Instr]) -> Footprint {
                 footprint.writes.insert(Foot::Register(dst));
                 footprint.reads.insert(Foot::Register(src));
             }
+            Instr::Movi { dst, .. } => {
+                footprint.writes.insert(Foot::Register(dst));
+            }
             Instr::Add { dst, src, .. } => {
                 footprint.writes.insert(Foot::Register(dst));
                 footprint.reads.insert(Foot::Register(src));
