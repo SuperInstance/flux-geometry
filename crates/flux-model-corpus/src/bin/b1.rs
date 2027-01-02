@@ -268,6 +268,10 @@ fn score(arguments: &[String]) -> i32 {
         report.instances, report.distinct, report.parsed_instances, report.parsed_distinct
     );
     println!(
+        "answers with prose around the program: {} | answers with no program: {}",
+        report.extracted_from_prose, report.no_program
+    );
+    println!(
         "timing: discarded runs under load: {}",
         report.discarded_timing_runs
     );

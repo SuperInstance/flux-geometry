@@ -307,6 +307,138 @@ pub fn parse_program(text: &str) -> Result<Vec<Op>, ParseError> {
     Ok(ops)
 }
 
+/// The program's own lines inside the model's answer.
+///
+/// The prompt asks for the assembly and nothing else, so a model that
+/// obeys it needs no extraction. A model that does not usually writes the
+/// assembly inside a sentence or a fenced block, and the program is still
+/// there; this finds it, so that a model is judged on the program it wrote
+/// and not on the prose around it.
+///
+/// A line belongs to the program when it is a **label**, or when it is an
+/// instruction of the given set whose arguments have the right **shape**:
+/// the right number of comma-separated arguments, each a single token, and
+/// the first one register-shaped where the instruction takes a register.
+/// The *contents* of the later arguments are not checked, so a malformed
+/// instruction — a register that does not exist, an immediate that is not a
+/// number — keeps its place and makes the program fail to parse. That is a
+/// fact about the model and is counted as such, not tidied away here. A
+/// line whose arguments are prose ("MOV R3, R7 is the copy") is prose, and
+/// is dropped.
+///
+/// The program is the **longest run** of such lines. An answer with no
+/// instruction line in it has no program: the instance is then one of the
+/// programs that does not parse, and it is counted and reported.
+pub fn extract_program(text: &str) -> String {
+    let mut best: Vec<String> = Vec::new();
+    let mut best_instructions = 0usize;
+    let mut run: Vec<String> = Vec::new();
+    let mut run_instructions = 0usize;
+    for raw in text.lines() {
+        let line = strip_comment(raw).trim().to_string();
+        if is_program_line(&line) {
+            if is_instruction_line(&line) {
+                run_instructions += 1;
+            }
+            run.push(line);
+        } else if !run.is_empty() {
+            if run_instructions > best_instructions {
+                best = std::mem::take(&mut run);
+                best_instructions = run_instructions;
+            }
+            run.clear();
+            run_instructions = 0;
+        }
+    }
+    if run_instructions > best_instructions {
+        best = run;
+        best_instructions = run_instructions;
+    }
+    let _ = best_instructions;
+    best.join("\n")
+}
+
+/// Is this line a label or an instruction of the given set?
+fn is_program_line(line: &str) -> bool {
+    if line.is_empty() {
+        return false;
+    }
+    if parse_label(line).is_some() {
+        return true;
+    }
+    instruction_shape(line)
+}
+
+/// Is this line an instruction of the given set with the right shape?
+fn is_instruction_line(line: &str) -> bool {
+    instruction_shape(line)
+}
+
+/// The mnemonic of a line, if it is one of the eight.
+fn mnemonic_of(line: &str) -> Option<String> {
+    let head = line.split_whitespace().next()?;
+    let upper = head.to_ascii_uppercase();
+    match upper.as_str() {
+        "NOP" | "HALT" | "MOV" | "MOVI" | "DEC" | "LOAD" | "STORE" | "JNZ" => Some(upper),
+        _ => None,
+    }
+}
+
+/// The shape an instruction line must have to be part of the program.
+fn instruction_shape(line: &str) -> bool {
+    let mnemonic = match mnemonic_of(line) {
+        Some(mnemonic) => mnemonic,
+        None => return false,
+    };
+    let rest = match line.split_once(char::is_whitespace) {
+        Some((_, rest)) => rest.trim(),
+        None => "",
+    };
+    let args: Vec<&str> = rest.split(',').map(|part| part.trim()).collect();
+    match mnemonic.as_str() {
+        "NOP" | "HALT" => args.len() == 1 && args[0].is_empty(),
+        "DEC" => args.len() == 1 && is_register_token(args[0]),
+        "MOV" => args.len() == 2 && is_register_token(args[0]) && is_register_token(args[1]),
+        "MOVI" => args.len() == 2 && is_register_token(args[0]) && is_single_token(args[1]),
+        "LOAD" => {
+            args.len() == 2 && is_register_token(args[0]) && is_bracket_register(args[1])
+        }
+        "STORE" => {
+            args.len() == 2 && is_bracket_register(args[0]) && is_register_token(args[1])
+        }
+        "JNZ" => args.len() == 2 && is_register_token(args[0]) && is_single_token(args[1]),
+        _ => false,
+    }
+}
+
+/// A register token: an R and digits, whatever the number.
+fn is_register_token(token: &str) -> bool {
+    let token = token.trim();
+    let mut chars = token.chars();
+    match chars.next() {
+        Some(head) if head.eq_ignore_ascii_case(&'R') => {}
+        _ => return false,
+    }
+    let digits: Vec<char> = chars.collect();
+    !digits.is_empty() && digits.iter().all(|c| c.is_ascii_digit())
+}
+
+/// A bracketed register: [R7].
+fn is_bracket_register(token: &str) -> bool {
+    let token = token.trim();
+    if token.len() < 3 {
+        return false;
+    }
+    let inner = &token[1..token.len() - 1];
+    token.starts_with('[') && token.ends_with(']') && is_register_token(inner)
+}
+
+/// A single whitespace-free token: an argument that is not prose.
+fn is_single_token(token: &str) -> bool {
+    let token = token.trim();
+    !token.is_empty() && !token.contains(char::is_whitespace)
+}
+
 /// The canonical form of a program text, used to deduplicate instances.
 ///
 /// The canonical form drops comments and blank lines and trims each line,

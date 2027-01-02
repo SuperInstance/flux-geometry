@@ -194,6 +194,10 @@ pub struct Report {
     pub parsed_instances: usize,
     /// How many distinct texts parsed.
     pub parsed_distinct: usize,
+    /// How many answers carried prose around the program.
+    pub extracted_from_prose: usize,
+    /// How many answers held no program at all.
+    pub no_program: usize,
     /// What the instruments said about each distinct program.
     pub programs: Vec<ProgramReport>,
     /// The metric table.
@@ -219,11 +223,17 @@ pub fn score(instances: &[Instance], issues: Vec<String>, measure_timing: bool) 
     let pins = PINS;
     // Group the instances by their canonical text.
     let mut groups: BTreeMap<String, Vec<&Instance>> = BTreeMap::new();
+    let mut extracted_from_prose = 0usize;
+    let mut no_program = 0usize;
     for instance in instances {
-        groups
-            .entry(canonical_text(&instance.program))
-            .or_default()
-            .push(instance);
+        // The program is what the model wrote, not the prose around it.
+        let extracted = crate::parse::extract_program(&instance.program);
+        if extracted.trim().is_empty() {
+            no_program += 1;
+        } else if extracted.trim() != canonical_text(&instance.program).trim() {
+            extracted_from_prose += 1;
+        }
+        groups.entry(canonical_text(&extracted)).or_default().push(instance);
     }
     // The same text may answer two different tasks, and the same text is not
     // the same answer: the group is scored under the task of its first
@@ -456,6 +466,8 @@ pub fn score(instances: &[Instance], issues: Vec<String>, measure_timing: bool) 
         programs.len(),
         parsed_instances,
         parsed_distinct,
+        extracted_from_prose,
+        no_program,
         programs,
         metrics,
         pins,
@@ -482,6 +494,8 @@ fn finish(
     distinct: usize,
     parsed_instances: usize,
     parsed_distinct: usize,
+    extracted_from_prose: usize,
+    no_program: usize,
     programs: Vec<ProgramReport>,
     metrics: Metrics,
     pins: Pins,
@@ -726,6 +740,8 @@ fn finish(
         distinct,
         parsed_instances,
         parsed_distinct,
+        extracted_from_prose,
+        no_program,
         programs,
         metrics,
         pass_marks,
