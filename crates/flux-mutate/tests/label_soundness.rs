@@ -24,19 +24,9 @@
 
 mod harness;
 
+use flux_mutate::pins::{PER_CLASS, SEED};
 use flux_mutate::{build, Class, Dialect, Variant};
 use harness::machine;
-
-/// The corpus's seed.
-///
-/// **Pinned before the §7.6 numbers were measured.** The seed, the
-/// per-class count and the thresholds are committed together, so the result
-/// cannot be tuned afterwards. If any of them changes, the run must be
-/// repeated and both runs reported.
-pub const SEED: u64 = 0xF10F_5EED_0F1E_0001;
-
-/// The number of programs per class, per dialect.
-pub const PER_CLASS: usize = 125;
 
 /// The instruction limit for a run.
 pub const LIMIT: usize = 256;
@@ -49,6 +39,8 @@ fn the_harness_and_the_generator_agree_on_the_declaration() {
     // against each other.
     assert_eq!(machine::CONSERVED_A, flux_mutate::ops::CONSERVED_A);
     assert_eq!(machine::CONSERVED_B, flux_mutate::ops::CONSERVED_B);
+    assert_eq!(machine::CONSERVED_C, flux_mutate::ops::CONSERVED_C);
+    assert_eq!(machine::CONSERVED_D, flux_mutate::ops::CONSERVED_D);
     assert_eq!(machine::FUEL, flux_mutate::ops::FUEL);
     assert_eq!(machine::WIND, flux_mutate::ops::WIND);
     assert_eq!(machine::OUTPUT, flux_mutate::ops::OUTPUT);
@@ -105,12 +97,34 @@ fn every_label_is_re_derived_by_the_independent_harness() {
             ));
         }
 
-        // The C2 claim: the declared conserved total no longer holds.
-        let expected_total_intact = program.class != Class::BrokenInvariant;
+        // The C2 claim: the declared invariant was broken at some point.
+        //
+        // A **restored** break is a break: the invariant was broken, with a
+        // definite value, at a definite point, and was put right again
+        // before the halt. The corpus counts it, and so does the harness.
+        // The halt-time total is a *different* question, and the harness
+        // answers it separately.
+        let expected_ever_broken = program.class == Class::BrokenInvariant;
+        if label.ever_broken != expected_ever_broken {
+            disagreements.push(format!(
+                "{:?}/{:?}/{:?}: the harness says the invariant was broken = \
+                 {}, the class says {} (observed {})",
+                program.dialect,
+                program.class,
+                program.variant,
+                label.ever_broken,
+                expected_ever_broken,
+                label.conserved_total
+            ));
+        }
+
+        // The total **at the halt**: broken unless the break was restored.
+        let expected_total_intact = program.class != Class::BrokenInvariant
+            || program.variant == Variant::InvariantRestored;
         if label.total_intact != expected_total_intact {
             disagreements.push(format!(
-                "{:?}/{:?}/{:?}: the harness says the total is intact = {}, the \
-                 class says {} (observed {})",
+                "{:?}/{:?}/{:?}: the harness says the total is intact at the \
+                 halt = {}, the class says {} (observed {})",
                 program.dialect,
                 program.class,
                 program.variant,
@@ -142,28 +156,147 @@ fn every_label_is_re_derived_by_the_independent_harness() {
 #[test]
 fn the_c1_class_carries_its_own_witness() {
     // The C1 claim is not "some pair somewhere differs" -- it is that the
-    // *swapped* pair is the one that differs. The witness must be the pair
-    // the generator swapped, which is the last two instructions before the
-    // halt.
+    // *swapped* pair is the one that differs, and that it is the pair the
+    // generator filled. The witness must therefore be the first instruction
+    // of the pair slot, and the instruction after it must be the shape's
+    // second half.
     let corpus = build(SEED, PER_CLASS);
     for program in corpus.of_class(Class::OrderDependent) {
         let label = harness::label(program.dialect, &program.bytes, LIMIT)
             .expect("the harness decodes every program in the corpus");
         let witness = label.witness.expect("the C1 class has a witness");
         let decoded = harness::decode(program.dialect, &program.bytes).expect("decodes");
-        // The witness is the load, and the instruction after it is the store:
-        // the two blocks the generator swapped.
+        let kind = program
+            .variant
+            .order_kind()
+            .expect("the C1 class carries an order kind");
+        let first = &decoded.instrs[witness];
+        let second = &decoded.instrs[witness + 1];
+        let shape_ok = match kind {
+            flux_mutate::corpus::OrderKind::StoreLoad => {
+                matches!(first, harness::HInstr::Store { .. })
+                    && matches!(second, harness::HInstr::Load { .. })
+            }
+            flux_mutate::corpus::OrderKind::LoadStore => {
+                matches!(first, harness::HInstr::Load { .. })
+                    && matches!(second, harness::HInstr::Store { .. })
+            }
+            flux_mutate::corpus::OrderKind::DecMove => {
+                matches!(first, harness::HInstr::Dec { .. })
+                    && matches!(second, harness::HInstr::Mov { .. })
+            }
+            flux_mutate::corpus::OrderKind::MoviMove => {
+                matches!(first, harness::HInstr::Movi { .. })
+                    && matches!(second, harness::HInstr::Mov { .. })
+            }
+        };
         assert!(
-            matches!(decoded.instrs[witness], harness::HInstr::Load { .. }),
-            "the witness is the load: {:?}",
-            decoded.instrs[witness]
-        );
-        assert!(
-            matches!(decoded.instrs[witness + 1], harness::HInstr::Store { .. }),
-            "the instruction after the witness is the store: {:?}",
-            decoded.instrs[witness + 1]
+            shape_ok,
+            "the witness pair is not the {} shape: {:?} then {:?}",
+            kind.name(),
+            first,
+            second
         );
     }
+}
+
+#[test]
+fn a_program_carries_exactly_one_order_dependence() {
+    // The corpus's claim is precise: a safe program carries **no** order
+    // dependence, and an order-dependent program carries **exactly one**.
+    // A program that carried two would make the separation number a
+    // measurement of luck rather than of the instrument.
+    let corpus = build(SEED, PER_CLASS);
+    let mut wrong = Vec::new();
+    for program in &corpus.programs {
+        let decoded = harness::decode(program.dialect, &program.bytes).expect("decodes");
+        let trace = harness::run(&decoded, LIMIT);
+        let pairs = harness::machine::order_dependent_pairs(&decoded, &trace);
+        let expected = if program.class == Class::OrderDependent {
+            1
+        } else {
+            0
+        };
+        if pairs.len() != expected {
+            wrong.push(format!(
+                "{:?}/{:?}/{:?}: {} order-dependent pairs, expected {}",
+                program.dialect,
+                program.class,
+                program.variant,
+                pairs.len(),
+                expected
+            ));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} programs carry the wrong number of order dependences:\n{}",
+        wrong.len(),
+        wrong
+            .iter()
+            .take(10)
+            .cloned()
+            .collect::<Vec<String>>()
+            .join("\n")
+    );
+}
+
+#[test]
+fn the_c0_and_c1_programs_of_a_family_have_the_same_shape() {
+    // The whole point of the second corpus: the safe program and the
+    // order-dependent program of the same family have the **same opcode
+    // sequence**, so a detector that reads a shape cannot separate them.
+    // Only the data differs.
+    let corpus = build(SEED, PER_CLASS);
+    let mut compared = 0usize;
+    for dialect in Dialect::ALL {
+        for index in 0..PER_CLASS {
+            let clean = corpus
+                .programs
+                .iter()
+                .find(|p| p.dialect == dialect && p.class == Class::Clean && p.index == index)
+                .expect("every family has a clean seed");
+            let order = corpus
+                .programs
+                .iter()
+                .find(|p| {
+                    p.dialect == dialect && p.class == Class::OrderDependent && p.index == index
+                })
+                .expect("every family has an order-dependent mutant");
+            let left = harness::decode(clean.dialect, &clean.bytes).expect("decodes");
+            let right = harness::decode(order.dialect, &order.bytes).expect("decodes");
+            let shape = |instructions: &[harness::HInstr]| -> Vec<String> {
+                instructions
+                    .iter()
+                    .map(|instruction| {
+                        format!("{instruction:?}")
+                            .split(' ')
+                            .next()
+                            .unwrap_or("")
+                            .to_string()
+                    })
+                    .collect()
+            };
+            assert_eq!(
+                shape(&left.instrs),
+                shape(&right.instrs),
+                "the C0 and C1 programs of family {} in {:?} have different \
+                 opcode sequences",
+                index,
+                dialect
+            );
+            assert_eq!(
+                left.instrs.len(),
+                right.instrs.len(),
+                "the C0 and C1 programs of family {} in {:?} have different \
+                 lengths",
+                index,
+                dialect
+            );
+            compared += 1;
+        }
+    }
+    assert_eq!(compared, PER_CLASS * 2);
 }
 
 #[test]

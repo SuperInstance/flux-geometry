@@ -47,15 +47,10 @@
 
 mod harness;
 
+use flux_mutate::pins::{PER_CLASS, SEED};
 use flux_mutate::{build, Class, Dialect, Program};
 use harness::score::{score, Score};
 use std::time::Instant;
-
-/// The corpus's seed. **Pinned before the numbers were measured.**
-pub const SEED: u64 = 0xF10F_5EED_0F1E_0001;
-
-/// The number of programs per class, per dialect.
-pub const PER_CLASS: usize = 125;
 
 /// The instruction limit for a run.
 pub const LIMIT: usize = 256;
@@ -164,9 +159,9 @@ fn the_labels_sound_before_the_numbers_are_read() {
                 program.dialect, program.class
             ));
         }
-        if label.total_intact != (program.class != Class::BrokenInvariant) {
+        if label.ever_broken != (program.class == Class::BrokenInvariant) {
             disagreements.push(format!(
-                "{:?}/{:?}: the conserved total",
+                "{:?}/{:?}: the conserved invariant",
                 program.dialect, program.class
             ));
         }
@@ -180,6 +175,11 @@ fn the_labels_sound_before_the_numbers_are_read() {
 
 #[test]
 fn the_five_falsification_numbers() {
+    // Every number is measured and printed **before** any gate is judged,
+    // so a run that fires one gate still reports the other four. A corpus
+    // that can only report the first failure is a corpus that hides
+    // evidence.
+    let mut failures: Vec<String> = Vec::new();
     let scored = score_corpus();
 
     let negatives: Vec<&Scored> = scored
@@ -227,12 +227,12 @@ fn the_five_falsification_numbers() {
         "    C1 caught by the commutator: {}/{}; C2 caught by the sheaf: {}/{}",
         c1_by_commutator, c1_total, c2_by_sheaf, c2_total
     );
-    assert!(
-        overall.recall >= RECALL_FLOOR,
-        "§7.6.1 FIRES: the recall is {:.3}, below the floor of {:.2}",
-        overall.recall,
-        RECALL_FLOOR
-    );
+    if overall.recall < RECALL_FLOOR {
+        failures.push(format!(
+            "§7.6.1 FIRES: the recall is {:.3}, below the floor of {:.2}",
+            overall.recall, RECALL_FLOOR
+        ));
+    }
 
     // ---- 2. syntax leakage --------------------------------------------
     let controls: Vec<&Scored> = scored
@@ -252,12 +252,12 @@ fn the_five_falsification_numbers() {
         leakage,
         LEAKAGE_CEILING
     );
-    assert!(
-        leakage <= LEAKAGE_CEILING,
-        "§7.6.2 FIRES: the leakage is {:.4}, above the ceiling of {:.2}",
-        leakage,
-        LEAKAGE_CEILING
-    );
+    if leakage > LEAKAGE_CEILING {
+        failures.push(format!(
+            "§7.6.2 FIRES: the leakage is {:.4}, above the ceiling of {:.2}",
+            leakage, LEAKAGE_CEILING
+        ));
+    }
 
     // ---- 3. degeneracy -------------------------------------------------
     let mut pairs = 0usize;
@@ -286,12 +286,12 @@ fn the_five_falsification_numbers() {
          (ceiling {:.2})",
         identical, pairs, degeneracy, DEGENERACY_CEILING
     );
-    assert!(
-        degeneracy <= DEGENERACY_CEILING,
-        "§7.6.3 FIRES: the degeneracy is {:.4}, above the ceiling of {:.2}",
-        degeneracy,
-        DEGENERACY_CEILING
-    );
+    if degeneracy > DEGENERACY_CEILING {
+        failures.push(format!(
+            "§7.6.3 FIRES: the degeneracy is {:.4}, above the ceiling of {:.2}",
+            degeneracy, DEGENERACY_CEILING
+        ));
+    }
 
     // ---- 4. dialect fragility ------------------------------------------
     let mut per_dialect = Vec::new();
@@ -326,10 +326,11 @@ fn the_five_falsification_numbers() {
         .iter()
         .map(|result| result.recall >= RECALL_FLOOR)
         .collect();
-    assert!(
-        !(passes[0] != passes[1]),
-        "§7.6.4 FIRES: separation holds in one dialect and fails in the other"
-    );
+    if passes[0] != passes[1] {
+        failures.push(
+            "§7.6.4 FIRES: separation holds in one dialect and fails in the other".to_string(),
+        );
+    }
 
     // ---- 5. performance ------------------------------------------------
     let total_us: f64 = scored.iter().map(|entry| entry.elapsed_us).sum();
@@ -352,11 +353,61 @@ fn the_five_falsification_numbers() {
     );
     // The gate is asserted on the **end-to-end** cost, which is the larger
     // of the two and therefore the strict reading of the plan's budget.
+    if mean_us > PER_PROGRAM_BUDGET_US {
+        failures.push(format!(
+            "§7.6.5 FIRES: the mean per-program time is {:.3} us, above the \
+             budget of {:.1} us",
+            mean_us, PER_PROGRAM_BUDGET_US
+        ));
+    }
+
+    // The degeneracy number restricted to the breaks that are still broken
+    // at the halt — the plan's own §1.3 worry, which is not the same
+    // question as the plan's §7.6.3.
+    let mut restricted_pairs = 0usize;
+    let mut restricted_identical = 0usize;
+    for clean in scored
+        .iter()
+        .filter(|entry| entry.program.class == Class::Clean)
+    {
+        let Some(broken) = scored.iter().find(|entry| {
+            entry.program.class == Class::BrokenInvariant
+                && entry.program.dialect == clean.program.dialect
+                && entry.program.family == clean.program.family
+                && entry.program.index == clean.program.index
+        }) else {
+            continue;
+        };
+        if broken.program.variant != flux_mutate::Variant::InvariantBreak {
+            continue;
+        }
+        restricted_pairs += 1;
+        if clean.score.h_coh == broken.score.h_coh {
+            restricted_identical += 1;
+        }
+    }
+    let restricted_degeneracy = restricted_identical as f64 / restricted_pairs.max(1) as f64;
+    println!(
+        "    restricted to the breaks still broken at the halt: {}/{} pairs \
+         identical, so {:.4}",
+        restricted_identical, restricted_pairs, restricted_degeneracy
+    );
+
+    if failures.is_empty() {
+        println!("all five §7.6 gates hold on this corpus");
+    } else {
+        println!(
+            "{} of the five §7.6 gates FIRE on this corpus:",
+            failures.len()
+        );
+        for failure in &failures {
+            println!("  {}", failure);
+        }
+    }
     assert!(
-        mean_us <= PER_PROGRAM_BUDGET_US,
-        "§7.6.5 FIRES: the mean per-program time is {:.3} us, above the \
-         budget of {:.1} us",
-        mean_us,
-        PER_PROGRAM_BUDGET_US
+        failures.is_empty(),
+        "{} of the five §7.6 gates fire:\n{}",
+        failures.len(),
+        failures.join("\n")
     );
 }

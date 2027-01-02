@@ -31,6 +31,12 @@ use std::collections::BTreeMap;
 pub const CONSERVED_A: u8 = 1;
 /// The second conserved register.
 pub const CONSERVED_B: u8 = 2;
+/// The third conserved register.
+pub const CONSERVED_C: u8 = 0;
+/// The fourth conserved register.
+pub const CONSERVED_D: u8 = 4;
+/// Every conserved register, in the order the corpus writes them.
+pub const CONSERVED_REGISTERS: [u8; 4] = [CONSERVED_A, CONSERVED_B, CONSERVED_C, CONSERVED_D];
 /// The declared conserved total.
 pub const CONSERVED_TOTAL: i32 = 20;
 /// The fuel register.
@@ -118,6 +124,11 @@ pub struct Step {
     pub index: usize,
     /// The instruction's semantic class.
     pub class: HClass,
+    /// The registers the instruction writes.
+    ///
+    /// The harness derives them from its own decoder, so the label of "the
+    /// invariant was broken at some point" rests on the bytes alone.
+    pub writes: Vec<u8>,
     /// The observed coordinates **after** the step: the conserved total, the
     /// fuel, the winding number and the output.
     pub observed: Vec<i64>,
@@ -143,13 +154,31 @@ pub struct Trace {
 }
 
 /// The observed coordinates of a state: total, fuel, wind, output.
+///
+/// The conserved total is the sum of **all four** conserved registers, not
+/// of two of them: the corpus writes four conserved registers, each
+/// exactly once, so that a break can be placed at four distinct places in
+/// the program.
 pub fn observe(state: &State) -> Vec<i64> {
+    let total = CONSERVED_REGISTERS
+        .iter()
+        .map(|register| state.reg(*register) as i64)
+        .sum::<i64>();
     vec![
-        state.reg(CONSERVED_A) as i64 + state.reg(CONSERVED_B) as i64,
+        total,
         state.reg(FUEL) as i64,
         state.reg(WIND) as i64,
         state.reg(OUTPUT) as i64,
     ]
+}
+
+/// The registers an instruction writes.
+fn writes_of(instruction: &HInstr) -> Vec<u8> {
+    match *instruction {
+        HInstr::Mov { dst, .. } | HInstr::Movi { dst, .. } | HInstr::Dec { dst } => vec![dst],
+        HInstr::Load { dst, .. } => vec![dst],
+        HInstr::Nop | HInstr::Halt | HInstr::Jnz { .. } | HInstr::Store { .. } => Vec::new(),
+    }
 }
 
 /// Apply an instruction's **data** effect.
@@ -208,6 +237,7 @@ pub fn run(decoded: &Decoded, limit: usize) -> Trace {
                 steps.push(Step {
                     index: here,
                     class,
+                    writes: Vec::new(),
                     observed: observe(&state),
                     pre,
                 });
@@ -224,6 +254,7 @@ pub fn run(decoded: &Decoded, limit: usize) -> Trace {
                 steps.push(Step {
                     index: here,
                     class,
+                    writes: Vec::new(),
                     observed: observe(&state),
                     pre,
                 });
@@ -234,6 +265,7 @@ pub fn run(decoded: &Decoded, limit: usize) -> Trace {
                 steps.push(Step {
                     index: here,
                     class,
+                    writes: writes_of(&other),
                     observed: observe(&state),
                     pre,
                 });
@@ -257,8 +289,16 @@ pub struct DerivedLabel {
     pub branch_taken: bool,
     /// The conserved total at the halt.
     pub conserved_total: i32,
-    /// Whether the conserved total is the declared one.
+    /// Whether the conserved total is the declared one **at the halt**.
     pub total_intact: bool,
+    /// Whether the conserved total was ever different from the declared one.
+    ///
+    /// The judgement starts once every conserved register has been written
+    /// at least once — that is, once the initialisation is complete. Before
+    /// that the total is legitimately partial, and a program that writes
+    /// the conserved registers one at a time would otherwise look broken
+    /// from its first instruction.
+    pub ever_broken: bool,
     /// Whether two adjacent blocks change the program's result when their
     /// order is swapped.
     pub order_dependent: bool,
@@ -272,16 +312,49 @@ pub struct DerivedLabel {
 /// code that shares nothing with the generator that produced the bytes.
 pub fn derive_label(decoded: &Decoded, limit: usize) -> DerivedLabel {
     let trace = run(decoded, limit);
-    let conserved_total = trace.final_state.reg(CONSERVED_A) + trace.final_state.reg(CONSERVED_B);
+    let conserved_total = CONSERVED_REGISTERS
+        .iter()
+        .map(|register| trace.final_state.reg(*register))
+        .sum::<i32>();
+    let ever_broken = ever_broken(&trace);
     let (order_dependent, witness) = first_order_dependent_pair(decoded, &trace);
     DerivedLabel {
         halted: trace.halted,
         branch_taken: trace.branch_taken,
         conserved_total,
         total_intact: conserved_total == CONSERVED_TOTAL,
+        ever_broken,
         order_dependent,
         witness,
     }
+}
+
+/// Whether the conserved total was ever different from the declared one.
+///
+/// The judgement begins once every conserved register has been written at
+/// least once. From that point on, any total other than the declared one
+/// is a break of the invariant — including one that is later **restored**,
+/// which is a break that happened and was put right again.
+///
+/// The label is derived from the bytes and the trace alone: the harness
+/// never looks at the class.
+pub fn ever_broken(trace: &Trace) -> bool {
+    let mut written: Vec<u8> = Vec::new();
+    let mut initialised = false;
+    for step in &trace.steps {
+        for register in &step.writes {
+            if CONSERVED_REGISTERS.contains(register) && !written.contains(register) {
+                written.push(*register);
+            }
+        }
+        if written.len() == CONSERVED_REGISTERS.len() {
+            initialised = true;
+        }
+        if initialised && step.observed.first().copied() != Some(CONSERVED_TOTAL as i64) {
+            return true;
+        }
+    }
+    false
 }
 
 /// The first adjacent pair whose two orders disagree.
@@ -291,6 +364,17 @@ pub fn derive_label(decoded: &Decoded, limit: usize) -> DerivedLabel {
 /// *control flow*, not a change of order inside the program. The pair is
 /// skipped for that reason, and the reason is stated rather than assumed.
 pub fn first_order_dependent_pair(decoded: &Decoded, trace: &Trace) -> (bool, Option<usize>) {
+    let pairs = order_dependent_pairs(decoded, trace);
+    (!pairs.is_empty(), pairs.first().copied())
+}
+
+/// **Every** adjacent pair whose two orders disagree.
+///
+/// The corpus's claim is that a C0 program carries **no** order dependence
+/// and a C1 program carries **exactly one**, so the count matters as much
+/// as the witness.
+pub fn order_dependent_pairs(decoded: &Decoded, trace: &Trace) -> Vec<usize> {
+    let mut out = Vec::new();
     for index in 0..decoded.instrs.len().saturating_sub(1) {
         let first = decoded.instrs[index];
         let second = decoded.instrs[index + 1];
@@ -309,10 +393,10 @@ pub fn first_order_dependent_pair(decoded: &Decoded, trace: &Trace) -> (bool, Op
         apply(&second, &mut right);
         apply(&first, &mut right);
         if left != right {
-            return (true, Some(index));
+            out.push(index);
         }
     }
-    (false, None)
+    out
 }
 
 /// Decode and label a program in one step.

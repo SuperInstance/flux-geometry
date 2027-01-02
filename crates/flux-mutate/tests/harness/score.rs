@@ -20,16 +20,15 @@ use flux_holonomy::{Block, Instr, Manifest as HolonomyManifest, State as Holonom
 
 /// The manifest both instruments are given.
 ///
-/// The declaration is the corpus's: the conserved registers are
-/// `CONSERVED_A` and `CONSERVED_B`, the declared total is 20, the fuel
-/// and winding registers are the corpus's own, and the output register is
-/// `OUTPUT`. **No memory window is declared**: the corpus's only memory
-/// access is the aliased store/load pair, and that pair is observable
-/// through the *output* register, so a window would add coordinates without
-/// adding information.
+/// The declaration is the corpus's: the conserved registers are the
+/// four the corpus writes, the declared total is 20, the fuel and winding
+/// registers are the corpus's own, and the output register is `OUTPUT`.
+/// **No memory window is declared**: the corpus's memory effects are
+/// observable through the *output* register, so a window would add
+/// coordinates without adding information.
 pub fn holonomy_manifest() -> HolonomyManifest {
     HolonomyManifest {
-        conserved: vec![machine::CONSERVED_A, machine::CONSERVED_B],
+        conserved: machine::CONSERVED_REGISTERS.to_vec(),
         total: Some(machine::CONSERVED_TOTAL),
         fuel: Some(machine::FUEL),
         wind: Some(machine::WIND),
@@ -41,7 +40,10 @@ pub fn holonomy_manifest() -> HolonomyManifest {
 /// The sheaf's manifest: the same declaration, in the sheaf's own types.
 pub fn sheaf_manifest() -> SheafManifest {
     SheafManifest {
-        conserved: vec![machine::CONSERVED_A as usize, machine::CONSERVED_B as usize],
+        conserved: machine::CONSERVED_REGISTERS
+            .iter()
+            .map(|register| *register as usize)
+            .collect(),
         total: machine::CONSERVED_TOTAL as i64,
         fuel: Some(machine::FUEL as usize),
         wind: Some(machine::WIND as usize),

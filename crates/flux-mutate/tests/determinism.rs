@@ -8,13 +8,8 @@
 
 mod harness;
 
+use flux_mutate::pins::{PER_CLASS, SEED};
 use flux_mutate::{build, Class, Variant};
-
-/// The corpus's seed. Pinned before the §7.6 numbers were measured.
-pub const SEED: u64 = 0xF10F_5EED_0F1E_0001;
-
-/// The number of programs per class, per dialect.
-pub const PER_CLASS: usize = 125;
 
 #[test]
 fn the_same_seed_gives_the_same_corpus_byte_for_byte() {
@@ -79,14 +74,32 @@ fn the_mutations_are_reproducible_individually() {
     // Each mutation is a pure function of the seed it is handed, so the
     // corpus builder's own randomness cannot leak into a mutant.
     let mut rng = flux_mutate::Rng::new(SEED);
-    let seed = flux_mutate::corpus::clean_seed(&mut rng, SEED);
-    let broken = flux_mutate::corpus::broken_invariant_mutant(&seed);
-    let substituted = flux_mutate::corpus::same_class_mutant(&seed);
-    let shifted = flux_mutate::corpus::branch_target_mutant(&seed);
+    let base = flux_mutate::corpus::base_program(
+        &mut rng,
+        SEED,
+        12,
+        true,
+        flux_mutate::corpus::OrderKind::StoreLoad,
+    );
+    let seed = base.ops.clone();
+    let broken = flux_mutate::corpus::break_invariant(
+        &base,
+        &flux_mutate::corpus::BreakSpec {
+            which: 0,
+            size: 3,
+            restored: false,
+        },
+    );
+    let substituted = flux_mutate::corpus::same_class_mutant(&base);
+    let shifted = flux_mutate::corpus::branch_target_mutant(&base);
+    let ordered = flux_mutate::corpus::order_mutant(&base);
 
     assert_eq!(seed.len(), broken.len());
     assert_eq!(seed.len(), substituted.len());
     assert_eq!(seed.len(), shifted.len());
+    // The order mutant keeps the program's length: the pair slot is filled
+    // in place, not appended.
+    assert_eq!(seed.len(), ordered.len());
 
     // The invariant break changes exactly one immediate.
     let differences = seed
@@ -127,6 +140,7 @@ fn the_mutations_are_reproducible_individually() {
         {
             assert_eq!(c1, c2);
             assert_eq!(*t2, *t1 + 1, "the target moved by one instruction");
+            let _ = (c1, c2);
             saw_branch = true;
         }
     }

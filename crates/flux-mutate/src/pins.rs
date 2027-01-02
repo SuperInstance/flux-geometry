@@ -79,6 +79,12 @@ impl Thresholds {
     }
 }
 
+impl Default for Thresholds {
+    fn default() -> Self {
+        Thresholds::new()
+    }
+}
+
 /// The thresholds as the plan states them.
 pub const THRESHOLDS: Thresholds = Thresholds::new();
 
@@ -104,6 +110,12 @@ impl PassMarks {
             must_beat_every_baseline: true,
             leakage_no_worse_than_any_baseline: true,
         }
+    }
+}
+
+impl Default for PassMarks {
+    fn default() -> Self {
+        PassMarks::new()
     }
 }
 

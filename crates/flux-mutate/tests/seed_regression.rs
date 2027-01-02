@@ -17,20 +17,15 @@
 
 mod harness;
 
+use flux_mutate::pins::{PER_CLASS, SEED};
 use flux_mutate::{build, Corpus};
 use std::io::Write;
-
-/// The corpus's seed. Pinned before the §7.6 numbers were measured.
-pub const SEED: u64 = 0xF10F_5EED_0F1E_0001;
-
-/// The number of programs per class, per dialect.
-pub const PER_CLASS: usize = 125;
 
 /// The pinned FNV-1a digest of the canonical corpus stream.
 ///
 /// Taken from the corpus this generator produces for [`SEED`], and checked
 /// against an independent implementation of FNV-1a over the same stream.
-pub const PINNED_DIGEST: u64 = 0x4a3a_f2e7_fd02_abeb;
+pub const PINNED_DIGEST: u64 = 0x198d_fe1c_dad6_a88f;
 
 /// The FNV-1a 64-bit offset basis.
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;

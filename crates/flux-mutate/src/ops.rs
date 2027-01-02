@@ -40,8 +40,6 @@
 //! a model corpus for the geometric layer, not one that runs on the published
 //! VM today. That gap is stated here, in the README and in the receipts.
 
-use crate::rng::Rng;
-
 /// The two bytecode dialects the corpus is generated for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Dialect {
@@ -247,7 +245,25 @@ pub const REGISTER_COUNT: u8 = 16;
 pub const CONSERVED_A: u8 = 1;
 /// The second conserved register.
 pub const CONSERVED_B: u8 = 2;
-/// The declared conserved total (`CONSERVED_A + CONSERVED_B`).
+/// The third conserved register.
+///
+/// The corpus declares **four** conserved registers, each written exactly
+/// once in a base program, so that a break can be placed at four distinct
+/// places in the program and no break can be undone by a later write.
+pub const CONSERVED_C: u8 = 0;
+/// The fourth conserved register.
+pub const CONSERVED_D: u8 = 4;
+/// The declared value of every conserved register, in the order the
+/// corpus writes them.
+///
+/// The conserved total is their sum, 20.
+pub const CONSERVED_VALUES: [(u8, i32); 4] = [
+    (CONSERVED_A, 10),
+    (CONSERVED_B, 10),
+    (CONSERVED_C, 0),
+    (CONSERVED_D, 0),
+];
+/// The declared conserved total (the sum of the four conserved registers).
 pub const CONSERVED_TOTAL: i64 = 20;
 /// The fuel register.
 pub const FUEL: u8 = 5;
@@ -257,6 +273,32 @@ pub const WIND: u8 = 6;
 pub const OUTPUT: u8 = 3;
 /// The register holding the memory address the corpus stores through.
 pub const ADDRESS: u8 = 10;
+/// The second address register the corpus's memory section uses.
+///
+/// The corpus's non-aliased memory pair stores through [`ADDRESS`] and
+/// loads through this one, so that the two accesses provably touch
+/// different cells.
+pub const ADDRESS_B: u8 = 14;
+/// The register a load in the corpus's memory section writes.
+///
+/// It is reserved: nothing else in the corpus writes it, so a load's
+/// destination is never also the target of its neighbour.
+pub const LOAD_DST: u8 = 13;
+/// The register the corpus's **pair slot** uses as its value.
+///
+/// It is reserved, and the corpus sets it once in the initialisation and
+/// once more at the head of the memory section. The pair slot's value is
+/// what makes a commuting pair commute and a non-commuting pair not: with
+/// the value zero the cell and the register agree, with the value one they
+/// do not.
+pub const PAIR_VALUE: u8 = 12;
+/// The registers the corpus's body steps may use.
+///
+/// They exclude every register the corpus gives a role: the four conserved
+/// registers, the output, the fuel, the winding number, the two address
+/// registers, the load's destination, the pair slot's value register and
+/// the branch's condition.
+pub const SCRATCH_POOL: [u8; 4] = [7, 8, 9, 11];
 /// The register the corpus's branch reads.
 ///
 /// It is **never written** by any seed, so it holds zero from the start and
@@ -265,14 +307,3 @@ pub const ADDRESS: u8 = 10;
 /// branch that *were* taken would still not, because the instruction it
 /// skips is a no-op.
 pub const BRANCH_COND: u8 = 15;
-
-/// Pick a register that is not one of the corpus's special registers.
-///
-/// The pool is `7..=14`, which leaves [`BRANCH_COND`] free.
-pub fn scratch_register(rng: &mut Rng) -> u8 {
-    let mut candidate = 7 + rng.below(8) as u8;
-    if candidate == ADDRESS {
-        candidate = 11;
-    }
-    candidate
-}

@@ -9,16 +9,8 @@
 
 mod harness;
 
+use flux_mutate::pins::{PER_CLASS, PER_CLASS_TOTAL, SEED};
 use flux_mutate::{build, Class, Dialect, Variant};
-
-/// The corpus's seed. Pinned before the §7.6 numbers were measured.
-pub const SEED: u64 = 0xF10F_5EED_0F1E_0001;
-
-/// The number of programs per class, per dialect.
-pub const PER_CLASS: usize = 125;
-
-/// The plan's declared share of a class, across both dialects.
-pub const PER_CLASS_TOTAL: usize = 250;
 
 /// The plan's whole corpus.
 pub const CORPUS_TOTAL: usize = 1000;
@@ -101,7 +93,14 @@ fn the_mutants_are_paired_with_their_seed() {
                 .expect("every family has a broken mutant");
             assert_eq!(seed.family, broken.family, "the pair is not a pair");
             assert_eq!(seed.variant, Variant::Seed);
-            assert_eq!(broken.variant, Variant::InvariantBreak);
+            assert!(
+                matches!(
+                    broken.variant,
+                    Variant::InvariantBreak | Variant::InvariantRestored
+                ),
+                "the mutant is not an invariant mutant: {:?}",
+                broken.variant
+            );
             assert_ne!(seed.bytes, broken.bytes, "the mutant is not a mutant");
         }
     }
