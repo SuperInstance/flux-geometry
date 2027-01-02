@@ -1,0 +1,23 @@
+[package]
+name = "flux-mutate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Deterministic mutation generator for FLUX bytecode corpora: block-order swaps, operand and immediate edits, branch-target shifts and same-class opcode substitution, each with a declared ground-truth class."
+categories = ["development-tools", "algorithms", "compilers"]
+keywords = ["mutation", "testing", "bytecode", "fuzz", "flux"]
+readme = "README.md"
+
+# Law 1 (zero runtime dependencies) — this crate has no dependencies at all.
+# The PRNG is a small splitmix64 in this crate: `rand` is not a dependency.
+[dependencies]
+
+# The evaluators are dev-dependencies only: they are what the corpus is
+# *scored* by, never what it is generated with. The generator emits bytes and
+# knows nothing about them; the label harness in tests/ is independent of both.
+[dev-dependencies]
+flux-holonomy = { path = "../flux-holonomy" }
+flux-exec-sheaf = { path = "../flux-exec-sheaf" }
