@@ -57,8 +57,12 @@ The rebuilt corpus:
 
 ### Measured on the rebuilt corpus
 
-Separation 0.904, leakage 0.0000, degeneracy 0.1920 (**§7.6.3 fires, by the
-design's own prediction**), no dialect fragility, 31.7 us mean per program.
+**Step 1 failed on degeneracy.** The plan says that if any one of the five
+checks fires, Step 1 has failed, and one did: separation 0.904, leakage
+0.0000, degeneracy 0.1920 (**§7.6.3 fires, by the design's own prediction**),
+no dialect fragility, 31.7 us mean per program. The Geometric Turn is paused
+here — no sheaf hardening, no `flux-obstruction` — and the decision is
+Casey's. Plain testing finds the same 452 and misses the same 48.
 The geometric layer beats every baseline — the best of them reaches 0.5000 —
 and ties with the plain-testing comparator at 0.9040, at 26.5 us against
 plain testing's 98.1 us. The tie is reported, not gated.

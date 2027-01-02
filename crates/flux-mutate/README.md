@@ -11,11 +11,13 @@ are real measurements — of a corpus that cannot tell the geometric layer from 
 proxy. They are kept, **with this sentence next to them**, because a number
 without the sentence is the decorative kind.
 
-**The critique and the detector are Claude Code's, not Casey's.** Claude Code
-reviewed the first corpus, wrote the detector that solved it, and said plainly
-that the corpus had to be rebuilt before the numbers could mean anything. Casey
-asked for the rebuild and for the baselines to be added. The detector is
-reproduced verbatim in `tests/dumb_baseline.rs`, credited there, and named
+**The critique, the detector and the instruction to rebuild the corpus are
+Claude Code's, not Casey's.** Claude Code reviewed the first corpus, wrote
+the detector that solved it, said plainly that the corpus had to be rebuilt
+before the numbers could mean anything, and issued the instruction to rebuild
+it. Casey asked for the corpus to be hardened and for whatever came out to be
+reported — including a failure. The detector is reproduced verbatim in
+`tests/dumb_baseline.rs`, credited there, and named
 **`load-or-sum`** in the design and in the reports.
 
 **The seed and the thresholds were not committed before the first measurement.**
@@ -186,6 +188,11 @@ the gate hold. Restricted to the breaks that are still broken at the halt, the
 degeneracy is **0.0000** (0 of 202) — which is the plan's own §1.3 worry, and
 it is not the same question as §7.6.3.
 
+**Step 1 failed on degeneracy.** The plan says that if any one of the five
+checks fires, Step 1 has failed. One did. The Geometric Turn is **paused**
+here — no sheaf hardening, no `flux-obstruction` — and the decision on what
+happens next is Casey's.
+
 **A restored break counts as a bug, and here is why.** The conserved total is
 *declared* to be 20. A program that writes 9 into a conserved register and
 writes 10 back later has **broken the declared invariant**, at a definite
@@ -234,6 +241,11 @@ because a tie between the geometric layer and plain testing means **the
 corpus does not ask anything of the geometry that running the program does
 not already answer**. The geometric layer is 3.7 times cheaper, and that is
 the only difference this corpus can show.
+
+**Plain testing finds the same 452 and misses the same 48.** The two methods
+detect the same 452 of the 500 positives, and both miss the same 48 — the
+restored breaks, which are invisible to a check of the conserved total at the
+halt as surely as they are invisible to the sheaf's constraint edge.
 
 ## The laws
 
