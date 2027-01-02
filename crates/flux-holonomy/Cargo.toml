@@ -1,0 +1,21 @@
+[package]
+name = "flux-holonomy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Quotient-state holonomy and commutator defects on a FLUX execution trace: integer per-coordinate defects for pi-closed loops and for replayed block-order swaps."
+categories = ["mathematics", "algorithms", "compilers"]
+keywords = ["holonomy", "commutator", "quotient", "bytecode", "invariant"]
+readme = "README.md"
+
+# Law 1 (zero runtime dependencies) — this crate has no dependencies at all.
+[dependencies]
+
+# No dev-dependencies either: the crate is self-contained by construction. The
+# semantic vocabulary it consumes (the class map) belongs to flux-trace, but
+# flux-holonomy never sees an opcode byte — it sees a class — so it needs
+# nothing from flux-trace at build time.
+[dev-dependencies]

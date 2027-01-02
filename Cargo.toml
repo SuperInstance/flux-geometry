@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/flux-trace", "crates/flux-exec-sheaf"]
+members = ["crates/flux-trace", "crates/flux-exec-sheaf", "crates/flux-holonomy"]
 
 [workspace.package]
 version = "0.1.0"
