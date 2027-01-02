@@ -17,5 +17,6 @@ publish = false
 flux-mutate = { path = "../flux-mutate" }
 flux-holonomy = { path = "../flux-holonomy" }
 
-# The `b1` command-line tool arrives with the instruments: the tool scores
-# what the instruments measure, so it lands in the same commit.
+[[bin]]
+name = "b1"
+path = "src/bin/b1.rs"
