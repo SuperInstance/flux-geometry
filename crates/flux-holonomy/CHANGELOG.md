@@ -23,8 +23,13 @@ request, and **publishing is not authorised**.
   per-coordinate commutator defect.
 - `Defect` — per-coordinate integer deltas, the fiber term, and the count of
   differing floating-point registers (excluded from every magnitude).
+- `Instr::Movi` — the literal move, `regs[dst] = imm`. It is `Move`
+  class like `Instr::Move`; it writes its destination register and reads
+  nothing. A corpus cannot be scored without one: every program has to be
+  able to put a *known* value into a register, or the commutator has nothing
+  to be order-dependent about.
 - Tests: `quotient_laws`, `aliased_store_load`, `fuel_branch`,
-  `false_positive_control`, `loop_detection`, and `kill_test`.
+  `false_positive_control`, `literal_move`, `loop_detection`, and `kill_test`.
 
 ### Notes
 

@@ -94,6 +94,11 @@ fn run(pre: &State, first: &Block, second: &Block, limit: u32) -> (State, u32) {
                 position += 1;
                 state.pc = program_pc.wrapping_add(1);
             }
+            Instr::Movi { dst, imm } => {
+                set_reg(&mut state, dst, imm);
+                position += 1;
+                state.pc = program_pc.wrapping_add(1);
+            }
             Instr::Add { dst, src, imm } => {
                 let value = state.reg(src).wrapping_add(imm);
                 set_reg(&mut state, dst, value);
