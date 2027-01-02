@@ -43,9 +43,14 @@
 pub mod class;
 pub mod corpus;
 pub mod ops;
+pub mod pins;
 pub mod rng;
 
 pub use class::Class;
 pub use corpus::{build, Corpus, Program, Variant};
 pub use ops::{Dialect, Op};
+pub use pins::{
+    PassMarks, Thresholds, CORPUS_TOTAL, DEGENERACY_CEILING, LEAKAGE_CEILING, PASS_MARKS,
+    PER_CLASS, PER_CLASS_TOTAL, PER_PROGRAM_BUDGET_US, RECALL_FLOOR, SEED, TAU0, THRESHOLDS,
+};
 pub use rng::Rng;
