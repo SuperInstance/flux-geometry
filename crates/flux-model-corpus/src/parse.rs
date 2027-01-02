@@ -335,7 +335,7 @@ pub fn extract_program(text: &str) -> String {
     let mut run: Vec<String> = Vec::new();
     let mut run_instructions = 0usize;
     for raw in text.lines() {
-        let line = strip_comment(raw).trim().to_string();
+        let line = strip_end_marker(strip_comment(raw)).trim().to_string();
         if is_program_line(&line) {
             if is_instruction_line(&line) {
                 run_instructions += 1;
@@ -356,6 +356,25 @@ pub fn extract_program(text: &str) -> String {
     }
     let _ = best_instructions;
     best.join("\n")
+}
+
+/// The end-of-text marker the model leaves at the end of its answer.
+///
+/// The model is asked for the assembly and nothing else, and the engine
+/// prints a marker when the model stops. The marker is **not** part of the
+/// program, and the rule drops it: an answer that ends with it is the
+/// program, not a program that fails to parse, and it is not a mistake.
+/// A marker on a line of its own is not a program line and goes with the
+/// prose; a marker at the end of an instruction line is taken off the
+/// line, and the instruction stays.
+fn strip_end_marker(line: &str) -> &str {
+    const MARKER: &str = "[end of text]";
+    let trimmed = line.trim_end();
+    let lower = trimmed.to_ascii_lowercase();
+    match lower.rfind(MARKER) {
+        Some(index) if index + MARKER.len() == lower.len() => trimmed[..index].trim_end(),
+        _ => line,
+    }
 }
 
 /// Is this line a label or an instruction of the given set?

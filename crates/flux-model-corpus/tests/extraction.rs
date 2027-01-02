@@ -54,3 +54,26 @@ fn a_label_line_is_part_of_the_program() {
     let program = extract_program(answer);
     assert_eq!(program, "here:\nMOV R3, R7\nJNZ R15, here\nHALT");
 }
+
+#[test]
+fn the_end_of_text_marker_is_dropped_and_the_instruction_stays() {
+    // The engine prints the marker when the model stops, and it sits on
+    // the last instruction. The program is the program, and the marker is
+    // not a mistake.
+    let answer = "MOV R3, R7\nHALT [end of text]";
+    let program = extract_program(answer);
+    assert_eq!(program, "MOV R3, R7\nHALT");
+    assert!(parse_program(&program).is_ok());
+}
+
+#[test]
+fn a_marker_on_a_line_of_its_own_goes_with_the_prose() {
+    let answer = "MOV R3, R7\nHALT\n[end of text]\n";
+    assert_eq!(extract_program(answer), "MOV R3, R7\nHALT");
+}
+
+#[test]
+fn the_marker_is_dropped_whatever_its_case() {
+    let answer = "MOV R3, R7\nHALT [END OF TEXT]";
+    assert_eq!(extract_program(answer), "MOV R3, R7\nHALT");
+}
