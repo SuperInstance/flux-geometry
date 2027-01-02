@@ -2,7 +2,7 @@
 //! prompt carries the instruction set, the conventions, the contract and the
 //! two worked examples.
 
-use flux_model_corpus::pins::PINS;
+use flux_model_corpus::pins::{MODEL_RUN, PINS};
 use flux_model_corpus::prompts::{
     render_prompt, EXAMPLE_CORE, EXAMPLE_SYSTEM_B, INSTRUCTION_SET, REGISTER_CONVENTIONS,
     FRAMINGS, TEMPLATES,
@@ -115,4 +115,17 @@ fn the_fix_prompt_carries_the_defective_program_and_the_defect() {
     );
     assert!(prompt.contains(task.defective_program), "the program is missing");
     assert!(prompt.contains(task.defect_description), "the defect is missing");
+}
+
+#[test]
+fn the_model_run_is_pinned() {
+    // How the model is asked is pinned too, dated 2027-01-02, and it was
+    // committed before the run that produced the numbers.
+    assert!(MODEL_RUN.chat_format);
+    assert_eq!(MODEL_RUN.temperature, 0.0);
+    assert_eq!(MODEL_RUN.seed, 1234);
+    assert_eq!(MODEL_RUN.n_predict, 420);
+    assert_eq!(MODEL_RUN.threads, 14);
+    assert_eq!(MODEL_RUN.dialects, 1);
+    assert!(MODEL_RUN.engine.contains("llama.cpp"));
 }

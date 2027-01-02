@@ -62,6 +62,6 @@ pub mod truth;
 
 pub use exec::{Machine, Outcome};
 pub use parse::{parse_program, ParseError};
-pub use pins::PINS;
+pub use pins::{ModelRun, PINS, MODEL_RUN};
 pub use prompts::{render_prompt, PromptMode};
 pub use tasks::{TaskInput, TaskSpec, TASKS};

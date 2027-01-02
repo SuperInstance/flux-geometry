@@ -23,6 +23,72 @@
 //!   comparison, and no program that writes a conserved register ever
 //!   counted correct.
 
+
+/// How the model is run, pinned **2027-01-02 (AKST)**, before the run that
+/// produced the numbers.
+///
+/// **This is a change to the pins, and it is dated, and it was committed
+/// before the model was asked anything that counted.** It changes *how the
+/// model is asked* and nothing else: the tasks, the prompt templates, the
+/// contracts, the budgets, the rivals, the pass marks and the predictions
+/// are untouched.
+///
+/// **The chat format.** Hermes-4-14B is an instruct model, and it is asked
+/// in its own format: a single-turn conversation with the model's built-in
+/// chat template, rather than a raw completion of the prompt text. The
+/// evidence is one prompt answered both ways on the same box, with the
+/// same seed and the same temperature: the raw completion answered with
+/// the program **and a paragraph about it** (113 s), the chat turn answered
+/// with the bare assembly (86 s). A model is judged on the program it
+/// wrote, so the format that returns the program is the one to use, and it
+/// is the model's native one besides.
+///
+/// **One dialect.** The two dialect prompts are the same task and the same
+/// text: they differ in exactly one sentence, the one that names the
+/// runtime ("flux-core, the Rust runtime" against "flux-runtime System B,
+/// the Python runtime"), and the prompt itself says that nothing in the
+/// answer depends on which runtime is named. The corpus is therefore
+/// **72 distinct program texts**, which is what the design counts, and the
+/// second framing is not generated a second time.
+///
+/// **The lesson of the first run.** The first run produced **24 blank
+/// answers**, and the cause was the harness, not the model: llama.cpp
+/// prints the generated text through its log, so `--log-disable` hid the
+/// answer as well as the log. The blanks are **kept** as an invalid run
+/// (they are not parse failures and not wrong programs) and the run that
+/// produced them is not evidence about anything. The harness now sends
+/// the log to a file, stops at the first empty answer, and checks that
+/// the first three real answers parse before it goes on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ModelRun {
+    /// The model's own chat format: a single conversation turn.
+    pub chat_format: bool,
+    /// The sampling temperature: zero, so the corpus is reproducible.
+    pub temperature: f64,
+    /// The seed, so the corpus is reproducible.
+    pub seed: u64,
+    /// The tokens the model may answer with.
+    pub n_predict: u32,
+    /// The threads the model is given.
+    pub threads: u32,
+    /// How many dialect framings are asked: one, because the two carry
+    /// the same text.
+    pub dialects: usize,
+    /// The engine the run is made with.
+    pub engine: &'static str,
+}
+
+/// The pinned way the model is run.
+pub const MODEL_RUN: ModelRun = ModelRun {
+    chat_format: true,
+    temperature: 0.0,
+    seed: 1234,
+    n_predict: 420,
+    threads: 14,
+    dialects: 1,
+    engine: "llama.cpp, CPU-only build, -ngl 0",
+};
+
 /// The seed of the input generators.
 pub const SEED: u64 = 0xB1_0000_0000_0001;
 
