@@ -70,6 +70,16 @@ Static-only misses aliasing through a register; replay-only cannot tell a
 provably-safe reorder from an unsafe one, and the false-positive control
 needs the provably-safe class. Both stages are therefore kept.
 
+**The filter is conservative about memory.** Two accesses through *different*
+base registers may still reach the same address — the registers are only known
+to hold *some* address — so the only memory pair it clears is two **distinct
+constant** cells. A pair it cannot clear is a pair the replay must answer
+silently, and that is where the false-alarm risk lives: a commutator that
+fires on pairs which really do commute is measuring syntax. `tests/kill_test.rs`
+keeps such pairs on purpose — stores through different base registers that
+hold different addresses, a load through one base register against a store
+through another — and asserts they stay silent.
+
 ## Worked examples
 
 **The aliased store/load diamond.** `A: STORE [R10], R1` and
