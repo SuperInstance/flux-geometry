@@ -15,6 +15,14 @@ name = "flux-holonomy"
 version = "0.1.0"
 
 [[package]]
+name = "flux-mutate"
+version = "0.1.0"
+dependencies = [
+ "flux-exec-sheaf",
+ "flux-holonomy",
+]
+
+[[package]]
 name = "flux-trace"
 version = "0.1.0"
 
