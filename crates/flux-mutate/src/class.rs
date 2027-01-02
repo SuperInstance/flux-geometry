@@ -27,6 +27,11 @@ pub enum Class {
     /// This is the class that kills a naive implementation: if a
     /// same-class substitution changes the score, the score is measuring
     /// syntax.
+    ///
+    /// The plan's C3 class carries **two** mutations, and the corpus
+    /// splits between them: the same-class opcode substitution and the
+    /// branch-target shift. They are counted separately, by
+    /// [`crate::corpus::Variant`].
     Control,
 }
 

@@ -46,6 +46,6 @@ pub mod ops;
 pub mod rng;
 
 pub use class::Class;
-pub use corpus::{build, Corpus, Program};
+pub use corpus::{build, Corpus, Program, Variant};
 pub use ops::{Dialect, Op};
 pub use rng::Rng;
