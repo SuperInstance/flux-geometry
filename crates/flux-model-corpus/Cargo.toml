@@ -1,0 +1,22 @@
+[package]
+name = "flux-model-corpus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Experiment B1: the model corpus harness — twelve task specs, six prompt templates, the textual-assembly parser, the executor, the truth runner, four rivals, the geometric check, and the pinned constants of the experiment."
+categories = ["development-tools", "algorithms", "compilers"]
+keywords = ["mutation", "testing", "bytecode", "flux", "benchmark"]
+publish = false
+
+# The two local path crates are the only dependencies: the instrument layer
+# (flux-holonomy) and the instruction model (flux-mutate). Nothing else.
+[dependencies]
+flux-mutate = { path = "../flux-mutate" }
+flux-holonomy = { path = "../flux-holonomy" }
+
+[[bin]]
+name = "b1"
+path = "src/bin/b1.rs"
