@@ -8,9 +8,16 @@ commit as this document.
 ## 1. The first corpus was not a test
 
 **The critique and the detector quoted below are Claude Code's, not Casey's.**
-Casey typed the instruction to redesign the corpus and to add the baselines;
-the observation that the corpus is solvable by a proxy, and the detector that
-demonstrates it, came from Claude Code.
+The observation that the corpus is solvable by a proxy, the detector that
+demonstrates it, and the instruction to redesign the corpus and to add the
+baselines, all came from Claude Code. **Correction:** an earlier version of
+this line said Casey typed the instruction to redesign the corpus and add the
+baselines. That was wrong — it was Claude Code's instruction too.
+
+**What Casey typed himself:** the order to build `flux-mutate` at all, with
+the labels re-derived by an independent replay harness that shares no code
+with the generator, a draft PR only, and the five §7.6 checks reported as
+they came out — including a failure.
 
 The first corpus was 1,000 programs with **five** distinct class+opcode
 shapes, and **no safe program touched memory at all**:

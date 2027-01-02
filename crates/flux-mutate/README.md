@@ -11,13 +11,18 @@ are real measurements — of a corpus that cannot tell the geometric layer from 
 proxy. They are kept, **with this sentence next to them**, because a number
 without the sentence is the decorative kind.
 
-**The critique, the detector and the instruction to rebuild the corpus are
-Claude Code's, not Casey's.** Claude Code reviewed the first corpus, wrote
-the detector that solved it, said plainly that the corpus had to be rebuilt
-before the numbers could mean anything, and issued the instruction to rebuild
-it. Casey asked for the corpus to be hardened and for whatever came out to be
-reported — including a failure. The detector is reproduced verbatim in
-`tests/dumb_baseline.rs`, credited there, and named
+**The critique, the detector and the instruction to harden and rebuild the
+corpus are Claude Code's, not Casey's.** Claude Code reviewed the first
+corpus, wrote the detector that solved it, said plainly that the corpus had
+to be rebuilt before the numbers could mean anything, and issued the
+instruction to harden and rebuild it — the harder corpus, the baselines and
+the plain-testing comparator were all asked for by Claude Code too.
+
+**What Casey did type himself:** the order to build `flux-mutate` at all,
+with the labels re-derived by an independent replay harness that shares no
+code with the generator, a draft PR only, and the five §7.6 checks reported
+as they came out — including a failure. The detector is reproduced verbatim
+in `tests/dumb_baseline.rs`, credited there, and named
 **`load-or-sum`** in the design and in the reports.
 
 **The seed and the thresholds were not committed before the first measurement.**
